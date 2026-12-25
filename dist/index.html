@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>Strike Arena</title>
+<style>
+*{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#111;font-family:Arial,sans-serif;touch-action:none}canvas{display:block;width:100%;height:100%}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff;text-shadow:0 2px 3px #000}#top{position:absolute;top:18px;left:50%;transform:translateX(-50%);display:flex;gap:22px;align-items:center}.team{font-weight:900;font-size:20px}.team.blue{color:#62b7ff}.team.red{color:#ff6868}.score{font-size:28px;font-weight:900;min-width:70px;text-align:center}.round{position:absolute;top:58px;left:50%;transform:translateX(-50%);font-size:11px;color:#ddd;letter-spacing:2px}
+#health{position:absolute;bottom:30px;left:35px;width:170px}.healthlabel{font-size:13px;font-weight:800;margin-bottom:5px}.bar{height:10px;border:2px solid rgba(255,255,255,.7);background:rgba(0,0,0,.5);transform:skew(-12deg)}#healthFill{height:100%;width:100%;background:#aee12c}
+#ammo{position:absolute;right:35px;bottom:22px;text-align:right}.ammoBig{font-size:36px;font-weight:900}.ammoSmall{font-size:13px;color:#ccc}
+#crosshair{position:absolute;left:50%;top:50%;width:26px;height:26px;transform:translate(-50%,-50%)}#crosshair:before,#crosshair:after{content:"";position:absolute;background:rgba(255,255,255,.9);box-shadow:0 0 2px #000}#crosshair:before{width:2px;height:26px;left:12px}#crosshair:after{height:2px;width:26px;top:12px}.hit #crosshair:before,.hit #crosshair:after{background:#f6df58}
+#killfeed{position:absolute;top:95px;right:25px;text-align:right;font-size:13px;font-weight:bold}.feed{margin:5px;padding:5px 8px;background:rgba(0,0,0,.35)}
+#overlay{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(5,8,12,.72);color:white;z-index:20}.card{text-align:center;min-width:min(440px,86vw)}.logo{font-size:13px;letter-spacing:5px;color:#a7b1b8}.title{font-size:56px;font-weight:900;font-style:italic;letter-spacing:-3px;margin:8px 0 5px}.title b{color:#edb83d}.subtitle{color:#bbb;font-size:14px;margin-bottom:25px}.mode{display:flex;justify-content:center;gap:10px;margin-bottom:24px}.mode button,.action{border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.08);color:white;padding:12px 20px;font-weight:bold}.mode button.active{border-color:#edb83d;background:rgba(237,184,61,.18)}.action{pointer-events:auto;border:0;background:#edb83d;color:#17191b;font-size:16px;width:220px;padding:15px}.action:active{transform:scale(.98)}
+#pause{position:absolute;right:18px;top:18px;width:38px;height:38px;border:1px solid rgba(255,255,255,.25);background:rgba(0,0,0,.25);color:white;font-size:16px;pointer-events:auto}
+#touchMove,#touchAim{display:none;position:absolute;border-radius:50%;pointer-events:auto}#touchMove{left:20px;bottom:40px;width:130px;height:130px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12)}#touchAim{right:20px;bottom:35px;width:150px;height:150px;background:transparent}
+@media(pointer:coarse),(max-width:900px){#touchMove,#touchAim{display:block}.ammoBig{font-size:28px}#health{left:170px;bottom:55px;width:130px}#ammo{bottom:16px}.title{font-size:43px}#pause{top:10px}}
+#countdown{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);font-size:80px;font-weight:900;text-shadow:0 5px 20px #000}
+</style>
+</head>
+<body>
+<div id="hud"><div id="top"><div class="team blue">ALPHA</div><div class="score"><span id="pScore">0</span> : <span id="eScore">0</span></div><div class="team red">BRAVO</div></div><div class="round">ROUND <span id="round">1</span> / 5</div><button id="pause">Ⅱ</button><div id="killfeed"></div><div id="crosshair"></div><div id="countdown"></div><div id="health"><div class="healthlabel">HEALTH <span id="hp">100</span></div><div class="bar"><div id="healthFill"></div></div></div><div id="ammo"><div class="ammoBig"><span id="ammoVal">30</span></div><div class="ammoSmall"><span id="reserve">180</span> / ROUNDS</div></div><div id="touchMove"></div><div id="touchAim"></div></div>
+<div id="overlay"><div class="card"><div class="logo">TACTICAL 1V1</div><div class="title">STRIKE <b>ARENA</b></div><div class="subtitle">ELIMINATE YOUR OPPONENT · FIRST TO 3 WINS</div><div class="mode"><button class="active">QUICK MATCH</button><button id="diff">HARD BOT</button></div><button class="action" id="play">DEPLOY</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s), hud=$('#hud'), overlay=$('#overlay');
+let scene,camera,renderer,player,enemy,enemyDir=1,gun,gameStarted=false,paused=false,roundOver=false;
+let keys={},p={hp:100,score:0,ammo:30,reserve:180},e={hp:100,score:0};let last=performance.now(),enemyShoot=0,reloadTime=0,mouseX=0,mouseY=0,yaw=0,pitch=0;
+function init(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(0x91a4a6);scene.fog=new THREE.Fog(0x91a4a6,18,65);
+ camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,100);camera.rotation.order='YXZ';
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;document.body.insertBefore(renderer.domElement,document.body.firstChild);
+ scene.add(new THREE.HemisphereLight(0xddeeff,0x6a604b,1.15));let sun=new THREE.DirectionalLight(0xfff0d0,1.2);sun.position.set(-15,25,10);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+ let floor=new THREE.Mesh(new THREE.PlaneGeometry(70,50),new THREE.MeshStandardMaterial({color:0x777d74,roughness:.9}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+ // arena walls and cover
+ addBox(0,2,-25,50,4,1,0x3b4140);addBox(-25,2,0,1,4,50,0x3b4140);addBox(25,2,0,1,4,50,0x3b4140);
+ addBox(0,1.4,25,50,2.8,1,0x3b4140);
+ addBox(-12,1.5,-8,5,3,5,0x77705f);addBox(12,1.5,-8,5,3,5,0x77705f);addBox(0,1.2,5,6,2.4,3,0x62605a);
+ addBox(-17,1.5,10,7,3,2,0x9a8f72);addBox(17,1.5,10,7,3,2,0x9a8f72);
+ // crates
+ for(let i=0;i<18;i++){let x=((i*13)%38)-19,z=((i*21)%36)-18;if(Math.abs(x)<3&&Math.abs(z)>17)continue;let h=i%3+1;addBox(x,h/2,z,2,h,2,i%2?0x6b5d43:0x7b704f)}
+ // distant structures
+ addBox(-21,5,-24,14,10,1,0x263033);addBox(21,5,-24,14,10,1,0x263033);
+ player=new THREE.Object3D();player.position.set(0,1.7,20);scene.add(player);player.add(camera);
+ enemy=createSoldier(0xff5050);enemy.position.set(0,0,-18);scene.add(enemy);
+ gun=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.9),new THREE.MeshStandardMaterial({color:0x252a2b,metalness:.7,roughness:.35}));gun.position.set(.48,-.42,-.75);camera.add(gun);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.35,8),new THREE.MeshStandardMaterial({color:0x111}));barrel.rotation.x=Math.PI/2;barrel.position.z=-.5;gun.add(barrel);
+ camera.position.set(0,0,0);animate();
+}
+function addBox(x,y,z,w,h,d,c){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.85}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m)}
+function createSoldier(color){let g=new THREE.Group();let mat=new THREE.MeshStandardMaterial({color,roughness:.6});let body=new THREE.Mesh(new THREE.BoxGeometry(.8,1.15,.45),mat);body.position.y=1.35;body.castShadow=true;g.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.35,12,8),new THREE.MeshStandardMaterial({color:0xd0b29a}));head.position.y=2.15;head.castShadow=true;g.add(head);let leg1=new THREE.Mesh(new THREE.BoxGeometry(.28,1,.32),new THREE.MeshStandardMaterial({color:0x22272a}));leg1.position.set(-.24,.5,0);leg1.castShadow=true;g.add(leg1);let leg2=leg1.clone();leg2.position.x=.24;g.add(leg2);let arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.9,.22),mat);arm.position.set(.55,1.35,-.05);arm.rotation.x=-1.1;arm.castShadow=true;g.add(arm);let rifle=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1),new THREE.MeshStandardMaterial({color:0x15191a,metalness:.5}));rifle.position.set(.55,1.35,-.65);g.add(rifle);return g}
+function resetRound(){p.hp=100;e.hp=100;p.ammo=30;p.reserve=180;player.position.set(0,1.7,20);enemy.position.set(0,0,-18);enemy.rotation.y=0;yaw=0;pitch=0;roundOver=false;updateHud();document.querySelector('#countdown').textContent='';}
+function start(){overlay.style.display='none';gameStarted=true;paused=false;resetRound();renderer.domElement.requestPointerLock?.();}
+function updateHud(){ $('#hp').textContent=Math.max(0,Math.ceil(p.hp));$('#healthFill').style.width=Math.max(0,p.hp)+'%';$('#ammoVal').textContent=p.ammo;$('#reserve').textContent=p.reserve;$('#pScore').textContent=p.score;$('#eScore').textContent=e.score;$('#round').textContent=p.score+e.score+1}
+function feed(text,enemyFeed=false){let f=document.createElement('div');f.className='feed';f.innerHTML=text;$('#killfeed').prepend(f);setTimeout(()=>f.remove(),3500)}
+function shoot(){if(!gameStarted||paused||roundOver||reloadTime>0)return;if(p.ammo<=0){reload();return}p.ammo--;updateHud();gun.position.z=-.68;setTimeout(()=>gun.position.z=-.75,60);
+ // raycast approximate crosshair
+ let dir=new THREE.Vector3();camera.getWorldDirection(dir);let origin=camera.getWorldPosition(new THREE.Vector3());let ray=new THREE.Raycaster(origin,dir,.1,100);let hits=ray.intersectObject(enemy,true);if(hits.length){let d=hits[0].distance;if(d<45){e.hp-=Math.random()<.18?34:20;if(e.hp<=0)win(true);flashHit();}}
+}
+function flashHit(){document.body.classList.add('hit');setTimeout(()=>document.body.classList.remove('hit'),80)}
+function reload(){if(reloadTime||p.reserve<=0||p.ammo===30)return;reloadTime=1700;setTimeout(()=>{let n=Math.min(30-p.ammo,p.reserve);p.ammo+=n;p.reserve-=n;reloadTime=0;updateHud()},1700)}
+function win(playerWon){if(roundOver)return;roundOver=true;if(playerWon){p.score++;feed('ALPHA  <span style="color:#edb83d">X</span>  BRAVO')}else{e.score++;feed('BRAVO  <span style="color:#edb83d">X</span>  ALPHA')}updateHud();setTimeout(()=>{if(p.score>=3||e.score>=3){overlay.queryContent;overlay.innerHTML=`<div class="card"><div class="logo">MATCH COMPLETE</div><div class="title">${p.score>e.score?'VICTORY':'DEFEAT'}</div><div class="subtitle">ALPHA ${p.score} — ${e.score} BRAVO</div><button class="action" onclick="location.reload()">PLAY AGAIN</button></div>`;overlay.style.display='flex'}else resetRound()},2200)}
+function update(dt){if(!gameStarted||paused||roundOver)return;
+ let forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));let move=new THREE.Vector3();if(keys.w||keys.ArrowUp)move.add(forward);if(keys.s||keys.ArrowDown)move.sub(forward);if(keys.a||keys.ArrowLeft)move.sub(right);if(keys.d||keys.ArrowRight)move.add(right);if(move.length())move.normalize().multiplyScalar(dt*7);player.position.add(move);player.position.x=Math.max(-23,Math.min(23,player.position.x));player.position.z=Math.max(-22,Math.min(22,player.position.z));
+ // bot patrol and aim
+ enemyDir=Math.sin(performance.now()/2400);enemy.position.x+=enemyDir*dt*.8;enemy.position.x=Math.max(-16,Math.min(16,enemy.position.x));enemy.lookAt(player.position.x,1.5,player.position.z);
+ let dist=player.position.distanceTo(enemy.position);if(dist<27){enemyShoot-=dt;if(enemyShoot<=0){enemyShoot=.9+Math.random()*1.15;if(Math.random()<.72){p.hp-=Math.random()*12+7;if(p.hp<=0)win(false);updateHud();flashHit()}}}
+}
+function animate(now=performance.now()){requestAnimationFrame(animate);let dt=Math.min(.05,(now-last)/1000);last=now;update(dt);camera.rotation.set(pitch,yaw,0);renderer.render(scene,camera)}
+init();
+$('#play').onclick=start;$('#pause').onclick=()=>{paused=!paused;overlay.style.display=paused?'flex':'none';if(paused)overlay.innerHTML='<div class="card"><div class="logo">MATCH PAUSED</div><div class="title">STRIKE <b>ARENA</b></div><button class="action" id="resume">RESUME</button></div>';else overlay.style.display='none';$('#resume')?.addEventListener('click',()=>{paused=false;overlay.style.display='none';renderer.domElement.requestPointerLock?.()})};
+window.addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='r')reload();if(e.key==='Escape'){} });window.addEventListener('keyup',e=>keys[e.key.toLower]='false');
+window.onmousedown=e=>{if(e.target===renderer?.domElement)shoot()};document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){yaw-=e.movementX*.0022;pitch-=e.movementY*.0022;pitch=Math.max(-1.25,Math.min(1.25,pitch))}});
+renderer?.domElement?.addEventListener('click',()=>{if(gameStarted&&!paused)renderer.domElement.requestPointerLock?.()});
+// touch controls
+let moveTouch=null,aimTouch=null,moveOrigin={x:0,y:0};$('#touchMove').ontouchstart=e=>{moveTouch=e.changedTouches[0].identifier;let r=e.target.getBoundingRect();moveOrigin={x:r.left+r.width/2,y:r.top+r.height/2}};$('#touchMove').ontouchmove=e=>{for(let t of e.changedTouches){if(t.identifier===moveTouch){let dx=t.clientX-moveOrigin.x,dy=t.clientY-moveOrigin.y;keys.w=dy<-15;keys.s=dy>15;keys.a=dx<-15;keys.d=dx>15}}};$('#touchMove').ontouchend=()=>{moveTouch=null;keys.w=keys.s=keys.a=keys.d=false};
+$('#touchAim').ontouchstart=e=>aimTouch=e.changedTouches[0];$('#touchAim').ontouchmove=e=>{for(let t of e.changedTouches){if(aimTouch&&t.identifier===aimTouch.identifier){yaw-=((t.clientX-aimTouch.clientX)||0)*.006;pitch-=((t.clientY-aimTouch.clientY)||0*.006);pitch=Math.max(-1.25,Math.min(1.25,pitch));aimTouch=t}}};$('#touchAim').ontouchend=()=>aimTouch=null;$('#touchAim').addEventListener('touchstart',e=>{if(e.touches.length===1)setTimeout(()=>shoot(),80)},{passive:true});
+</script>
+</body>
+</html>

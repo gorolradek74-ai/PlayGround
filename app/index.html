@@ -41,7 +41,7 @@ function init(){
  addBox(-21,5,-24,14,10,1,0x263033);addBox(21,5,-24,14,10,1,0x263033);
  player=new THREE.Object3D();player.position.set(0,1.7,20);scene.add(player);player.add(camera);
  enemy=createSoldier(0xff5050);enemy.position.set(0,0,-18);scene.add(enemy);
- gun=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.9),new THREE.MeshStandardMaterial({color:0x252a2b,metalness:.7,roughness:.35));gun.position.set(.48,-.42,-.75);camera.add(gun);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.35,8),new THREE.MeshStandardMaterial({color:0x111}));barrel.rotation.x=Math.PI/2;barrel.position.z=-.5;gun.add(barrel);
+ gun=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,.9),new THREE.MeshStandardMaterial({color:0x252a2b,metalness:.7,roughness:.35}));gun.position.set(.48,-.42,-.75);camera.add(gun);let barrel=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.35,8),new THREE.MeshStandardMaterial({color:0x111}));barrel.rotation.x=Math.PI/2;barrel.position.z=-.5;gun.add(barrel);
  camera.position.set(0,0,0);animate();
 }
 function addBox(x,y,z,w,h,d,c){let m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:c,roughness:.85}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m)}
